@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>ScoreDeck — Card Game Scorekeeper</title>
+<!-- No external fonts or other network dependencies: the page must paint
+     and run entirely on its own, even on a slow or blocked connection. -->
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#f4ecdb; --surface:#fffaf0; --surface2:#efe2c9; --ink:#382a1a; --muted:#6f5b42;
+    --line:#ddcba9; --accent:#7d5a33; --accent2:#7d5a33; --on-accent:#fffaf0;
+    --red:#a83a2c; --gold:#7c520e; --goldbg:#f7e8bd; --sel:#e9d9b6; --danger:#a83a2c;
+    --shadow:0 10px 28px rgba(92,68,38,.12);
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;background:#f4ecdb;height:100%}
+  body{margin:0;background:#f4ecdb;color:#382a1a;min-height:100dvh;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+  h1,h2,h3{margin:0;line-height:1.08}
+  h1{font-size:clamp(30px,6vw,44px);font-weight:800;letter-spacing:-.01em}
+  h2{font-size:22px;font-weight:700}
+  h3{font-size:17px;font-weight:700}
+  p{margin:0}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .suits{font-size:20px;letter-spacing:6px}
+  .suits .r,.red{color:var(--red)}
+  .toprow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .lede{color:var(--muted);margin:8px 0 20px;max-width:56ch;line-height:1.45}
+
+  .games{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:600px){.games{grid-template-columns:1fr 1fr}}
+  .game-card{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;
+    padding:18px;box-shadow:var(--shadow);display:flex;gap:14px;align-items:flex-start;width:100%;min-height:44px}
+  .game-card:active{transform:scale(.99)}
+  .game-suit{font-size:34px;line-height:1;width:52px;height:52px;flex:0 0 52px;display:grid;place-items:center;
+    background:var(--surface2);border:1px solid var(--line);border-radius:14px}
+  .game-card h2{margin-bottom:4px}
+  .game-card p{color:var(--muted);font-size:14px;line-height:1.4}
+  .game-meta{margin-top:8px;font-size:12.5px;font-weight:700;color:var(--accent2)}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin-top:14px}
+  .card>h2,.card>h3{margin-bottom:12px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:12px 20px;
+    border-radius:14px;border:1px solid var(--line);background:var(--surface);font-weight:700;font-size:15px}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .btn.primary:disabled{opacity:.45;cursor:not-allowed}
+  .btn.danger{color:var(--danger)}
+  .btn.small{min-height:40px;padding:8px 14px;font-size:14px;border-radius:11px}
+  .btn.block{width:100%}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .btnrow .btn{flex:1}
+  .linkbtn{background:none;border:none;color:var(--accent2);font-weight:700;min-height:44px;padding:8px 4px;font-size:15px}
+
+  .name-row{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  .seat{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--sel);color:var(--accent2);
+    display:grid;place-items:center;font-weight:800;font-size:14px}
+  .name-row input{flex:1;min-width:0;min-height:48px;border:1px solid var(--line);border-radius:12px;
+    padding:10px 14px;background:var(--surface2);font-size:16px;font-weight:600}
+  .iconbtn{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1px solid var(--line);
+    background:var(--surface);color:var(--danger);font-size:18px;font-weight:700}
+
+  .rule{margin-bottom:16px}
+  .rule:last-child{margin-bottom:0}
+  .rule-label{font-weight:700;margin-bottom:8px;display:block}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid var(--line);
+    background:var(--surface2);font-weight:700;font-size:14.5px}
+  .seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+  .board{display:flex;flex-direction:column}
+  .board-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-bottom:1px solid var(--line)}
+  .board-row:last-child{border-bottom:none}
+  .rank{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;
+    background:var(--surface2);border:1px solid var(--line);font-weight:800;font-size:13.5px}
+  .board-row.leader .rank{background:var(--goldbg);border-color:var(--gold);color:var(--gold)}
+  .board-name{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+  .board-sub{display:block;font-weight:500;font-size:12.5px;color:var(--muted);margin-top:1px}
+  .board-total{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+  .badge{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+    padding:3px 8px;border-radius:999px;background:var(--sel);color:var(--accent2);vertical-align:2px;margin-left:6px}
+  .badge.out{background:var(--surface2);color:var(--muted)}
+  .badge.nil{background:var(--goldbg);color:var(--gold)}
+  .out-row{opacity:.55}
+
+  .phases{display:flex;align-items:center;gap:8px;margin:4px 0 16px;flex-wrap:wrap}
+  .phase{font-weight:800;font-size:13.5px;padding:7px 13px;border-radius:999px;background:var(--surface2);color:var(--muted);border:1px solid var(--line)}
+  .phase.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .phase-arrow{color:var(--muted);font-weight:700}
+
+  .entry-row{padding:13px 0;border-bottom:1px solid var(--line)}
+  .entry-row:last-of-type{border-bottom:none}
+  .entry-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+  .entry-name{font-weight:700;overflow-wrap:anywhere}
+  .stepper{display:flex;align-items:center;gap:8px}
+  .stepper button{width:46px;height:46px;border-radius:13px;border:1px solid var(--line);background:var(--surface2);
+    font-size:22px;font-weight:800;line-height:1}
+  .stepper input{width:64px;height:46px;text-align:center;border:1px solid var(--line);border-radius:13px;
+    background:var(--surface);font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;padding:0 4px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chips button{min-height:44px;padding:9px 15px;border-radius:999px;border:1px solid var(--line);
+    background:var(--surface2);font-weight:700;font-size:14px}
+  .chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .points-line{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .points-line label{font-size:13.5px;color:var(--muted);font-weight:600}
+  .sumline{display:flex;justify-content:space-between;gap:10px;margin-top:14px;padding:12px 14px;
+    background:var(--surface2);border:1px solid var(--line);border-radius:13px;font-weight:700;font-size:14.5px}
+  .error{margin-top:12px;padding:12px 14px;border-radius:13px;background:var(--goldbg);color:var(--gold);font-weight:700;font-size:14.5px}
+  .highlight{outline:2px solid var(--gold);outline-offset:6px;border-radius:8px}
+
+  .trump-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .trump-grid button{min-height:78px;border-radius:16px;border:1px solid var(--line);background:var(--surface2);
+    font-size:36px;line-height:1.1}
+  .trump-grid button span{display:block;font-size:13px;font-weight:700;}
+  .trump-grid button[aria-pressed="true"]{background:var(--sel);border-color:var(--accent2);box-shadow:inset 0 0 0 2px var(--accent2)}
+
+  .history-item{padding:13px 0;border-bottom:1px solid var(--line)}
+  .history-item:last-child{border-bottom:none;padding-bottom:2px}
+  .history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .history-scores{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:7px;font-size:14px}
+  .history-scores b{font-variant-numeric:tabular-nums}
+  .pos{color:var(--accent2)} .neg{color:var(--danger)}
+  .history-actions{display:flex;gap:6px}
+  .history-actions button{min-height:40px;padding:7px 13px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface2);font-weight:700;font-size:13.5px}
+  .history-actions button.del{color:var(--danger)}
+
+  .winner{background:var(--goldbg);border:1px solid var(--gold);border-radius:18px;padding:22px 18px;text-align:center;margin-top:14px}
+  .winner .trophy{font-size:34px}
+  .winner h2{font-size:28px;margin:6px 0 4px;overflow-wrap:anywhere}
+  .confirm{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+  .past-item{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .past-item:last-child{border-bottom:none}
+  .resume{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .footer-note{margin-top:22px;text-align:center;color:var(--muted);font-size:13px;line-height:1.5}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body style="margin:0;background:#f4ecdb;color:#382a1a;min-height:100dvh;font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif">
+<!-- The home screen is baked into the HTML so the page shows real content
+     on first paint; the script below re-renders this same screen and takes
+     over from there. Critical paint styles are inline on body/main so the
+     beige page shows immediately even if the style block is delayed. -->
+<main class="wrap" id="app" style="background:#f4ecdb;color:#382a1a;min-height:100dvh">
+  <div class="toprow"><p style="font-weight:800;font-size:19px;letter-spacing:.01em">ScoreDeck</p>
+    <div class="suits" aria-hidden="true">&#9824;<span class="r">&#9829;&#9830;</span>&#9827;</div></div>
+  <h1>Pick a game</h1>
+  <p class="lede">Add your players once, then tap in each round. Totals, leaderboard and the winner are worked out for you.</p>
+  <div class="games" style="margin-top:14px">
+    <button class="game-card" data-action="pick-game" data-game="rummy">
+      <span class="game-suit red" aria-hidden="true">&#9829;</span>
+      <span><h2>Rummy</h2><p>One-tap Won / Drop / Mid-drop / Full each hand, with elimination when a player crosses the limit.</p>
+      <p class="game-meta">Lowest score wins</p></span></button>
+    <button class="game-card" data-action="pick-game" data-game="judgement">
+      <span class="game-suit red" aria-hidden="true">&#9830;</span>
+      <span><h2>Judgement</h2><p>Collect bids, the highest bidder picks trump, then enter tricks. Exact bid scores 10 + your bid.</p>
+      <p class="game-meta">Bid exact, score big</p></span></button>
+    <button class="game-card" data-action="pick-game" data-game="spades">
+      <span class="game-suit" aria-hidden="true">&#9824;</span>
+      <span><h2>Spades</h2><p>Bid your tricks as a team, watch the bags, and race to the target. Nil is worth &#177;100.</p>
+      <p class="game-meta">Partnerships &amp; Nil bids</p></span></button>
+    <button class="game-card" data-action="pick-game" data-game="custom">
+      <span class="game-suit" aria-hidden="true">&#9827;</span>
+      <span><h2>Free Score</h2><p>Plain points every round for Hearts, Call Break, 29, or whatever your table is playing.</p>
+      <p class="game-meta">Any other game</p></span></button>
+  </div>
+  <p class="footer-note">Everyone who opens this page runs their own game on their own phone &#8212; your scores stay with your table.</p>
+  <noscript><p class="footer-note">ScoreDeck needs JavaScript turned on to keep score.</p></noscript>
+</main>
+
+<script>
+"use strict";
+/* Card Game Scorekeeper — standalone, one game per screen.
+   Everything lives in memory for this session: whoever opens the page
+   runs their own game, nobody sees anyone else's. */
+
+var GAMES = {
+  rummy:     { name:"Rummy",     suit:"\u2665", red:true,  tag:"Lowest score wins",
+               desc:"One-tap Won / Drop / Mid-drop / Full each hand, with elimination when a player crosses the limit." },
+  judgement: { name:"Judgement", suit:"\u2666", red:true,  tag:"Bid exact, score big",
+               desc:"Collect bids, the highest bidder picks trump, then enter tricks. Exact bid scores 10 + your bid." },
+  spades:    { name:"Spades",    suit:"\u2660", red:false, tag:"Partnerships & Nil bids",
+               desc:"Bid your tricks as a team, watch the bags, and race to the target. Nil is worth \u00B1100." },
+  custom:    { name:"Free Score",suit:"\u2663", red:false, tag:"Any other game",
+               desc:"Plain points every round for Hearts, Call Break, 29, or whatever your table is playing." }
+};
+var SUITS = [
+  {sym:"\u2660", name:"Spades", red:false},
+  {sym:"\u2665", name:"Hearts", red:true},
+  {sym:"\u2666", name:"Diamonds", red:true},
+  {sym:"\u2663", name:"Clubs", red:false}
+];
+
+var view = "home";               // home | setup | play
+var setup = {
+  game: "rummy",
+  names: ["", "", "", ""],
+  rules: {
+    rummy:     { limit: 101 },
+    judgement: { maxCards: 7, sequence: "up-down" },
+    spades:    { target: 300, bagPenalty: true, partnerships: true },
+    custom:    { target: 0, lowWins: false }
+  }
+};
+var game = null;                 // current game
+var entry = null;                // in-progress round entry
+var editingIndex = -1;
+var entryError = "";
+var confirmFinish = false;
+var pastGames = [];              // finished games, this session only
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function clamp(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
+function fmt(n){ return (n > 0 ? "+" : "") + n; }
+
+/* ---------- game maths (totals always derived from rounds) ---------- */
+
+function judgementSequence(rules){
+  var m = rules.maxCards, seq = [], i;
+  if (rules.sequence === "up-down"){
+    for (i = 1; i <= m; i++) seq.push(i);
+    for (i = m - 1; i >= 1; i--) seq.push(i);
+  } else if (rules.sequence === "down-up"){
+    for (i = m; i >= 1; i--) seq.push(i);
+    for (i = 2; i <= m; i++) seq.push(i);
+  } else {
+    for (i = m; i >= 1; i--) seq.push(i);
+  }
+  return seq;
+}
+
+function spadesGroups(g){
+  if (g.rules.partnerships && g.players.length === 4) return [[0,2],[1,3]];
+  return g.players.map(function(_, i){ return [i]; });
+}
+function groupLabel(g, group){
+  return group.map(function(i){ return g.players[i].name; }).join(" & ");
+}
+
+/* Returns { totals:[per player, or per team in spades], deltas:[per round],
+             bags:[per team], penalties:[per round per team] } */
+function compute(g){
+  var groups = g.type === "spades" ? spadesGroups(g) : null;
+  var size = groups ? groups.length : g.players.length;
+  var totals = [], bags = [], deltas = [], penalties = [], i;
+  for (i = 0; i < size; i++){ totals.push(0); bags.push(0); }
+
+  g.rounds.forEach(function(round){
+    var delta = [], pen = [];
+    for (i = 0; i < size; i++){ delta.push(0); pen.push(0); }
+
+    if (g.type === "rummy" || g.type === "custom"){
+      round.scores.forEach(function(s, p){ delta[p] = s; });
+    } else if (g.type === "judgement"){
+      round.bids.forEach(function(bid, p){
+        delta[p] = (round.tricks[p] === bid) ? 10 + bid : 0;
+      });
+    } else if (g.type === "spades"){
+      groups.forEach(function(group, gi){
+        var contract = 0, contractTricks = 0, score = 0, newBags = 0;
+        group.forEach(function(p){
+          if (round.bids[p] > 0){ contract += round.bids[p]; contractTricks += round.tricks[p]; }
+          else { score += (round.tricks[p] === 0 ? 100 : -100); }   // Nil
+        });
+        if (contract > 0){
+          if (contractTricks >= contract){
+            newBags = contractTricks - contract;
+            score += contract * 10 + newBags;
+          } else {
+            score -= contract * 10;                                   // set
+          }
+        }
+        if (g.rules.bagPenalty && newBags > 0){
+          var before = Math.floor(bags[gi] / 10);
+          bags[gi] += newBags;
+          var crossed = Math.floor(bags[gi] / 10) - before;
+          if (crossed > 0){ pen[gi] = -100 * crossed; score += pen[gi]; }
+        } else {
+          bags[gi] += newBags;
+        }
+        delta[gi] = score;
+      });
+    }
+    delta.forEach(function(d, k){ totals[k] += d; });
+    deltas.push(delta);
+    penalties.push(pen);
+  });
+
+  return { totals: totals, deltas: deltas, bags: bags, penalties: penalties, groups: groups };
+}
+
+function lowWins(g){
+  return g.type === "rummy" || (g.type === "custom" && g.rules.lowWins);
+}
+
+/* Leaderboard entries, best first. */
+function standings(g, calc){
+  var entries = [];
+  if (g.type === "spades"){
+    calc.groups.forEach(function(group, gi){
+      entries.push({
+        label: groupLabel(g, group), total: calc.totals[gi],
+        sub: calc.bags[gi] + (calc.bags[gi] === 1 ? " bag" : " bags"),
+        out: false, key: gi
+      });
+    });
+  } else {
+    g.players.forEach(function(p, i){
+      var out = g.type === "rummy" && g.rules.limit > 0 && calc.totals[i] >= g.rules.limit;
+      entries.push({ label: p.name, total: calc.totals[i], sub: "", out: out, key: i });
+    });
+  }
+  var dir = lowWins(g) ? 1 : -1;
+  entries.sort(function(a, b){
+    if (a.out !== b.out) return a.out ? 1 : -1;
+    return (a.total - b.total) * dir;
+  });
+  return entries;
+}
+
+function checkFinished(g){
+  var calc = compute(g), totals = calc.totals;
+  var i, best, winners;
+  if (g.type === "rummy" && g.rules.limit > 0){
+    var alive = [];
+    totals.forEach(function(t, p){ if (t < g.rules.limit) alive.push(p); });
+    if (alive.length <= 1){
+      if (alive.length === 1) return [g.players[alive[0]].name];
+      best = Math.min.apply(null, totals);
+      return g.players.filter(function(_, p){ return totals[p] === best; })
+                      .map(function(p){ return p.name; });
+    }
+    return null;
+  }
+  if (g.type === "judgement"){
+    if (g.rounds.length >= judgementSequence(g.rules).length){
+      best = Math.max.apply(null, totals);
+      return g.players.filter(function(_, p){ return totals[p] === best; })
+                      .map(function(p){ return p.name; });
+    }
+    return null;
+  }
+  var target = g.rules.target;
+  if (target > 0){
+    if (lowWins(g)){
+      /* Someone crossed the finish line: lowest score at that point wins. */
+      if (Math.max.apply(null, totals) >= target){
+        best = Math.min.apply(null, totals);
+        winners = [];
+        totals.forEach(function(t, k){ if (t === best) winners.push(k); });
+        if (winners.length === 1) return [g.players[winners[0]].name];
+      }
+      return null;
+    }
+    best = Math.max.apply(null, totals);
+    if (best >= target){
+      winners = [];
+      totals.forEach(function(t, k){ if (t === best) winners.push(k); });
+      if (winners.length === 1){
+        if (g.type === "spades") return [groupLabel(g, calc.groups[winners[0]])];
+        return [g.players[winners[0]].name];
+      }
+    }
+  }
+  return null;
+}
+
+function currentLeaders(g){
+  var st = standings(g, compute(g));
+  if (!st.length) return [];
+  var top = st[0].total;
+  return st.filter(function(e){ return e.total === top && !e.out; })
+           .map(function(e){ return e.label; });
+}
+
+/* ---------- round entry state ---------- */
+
+function handSizeFor(g, roundIdx){
+  if (g.type !== "judgement") return 13;
+  var seq = judgementSequence(g.rules);
+  return seq[Math.min(roundIdx, seq.length - 1)];
+}
+
+function freshEntry(g, existing){
+  var n = g.players.length, i, e = { phase: "main" };
+  if (g.type === "rummy"){
+    var calc = compute(g);
+    e.kinds = []; e.points = [];
+    for (i = 0; i < n; i++){
+      var out = !existing && g.rules.limit > 0 && calc.totals[i] >= g.rules.limit;
+      e.kinds.push(existing ? existing.kinds[i] : (out ? "out" : null));
+      e.points.push(existing ? existing.scores[i] : 0);
+    }
+  } else if (g.type === "judgement"){
+    e.phase = "bids";
+    e.bids = existing ? existing.bids.slice() : zeros(n);
+    e.tricks = existing ? existing.tricks.slice() : zeros(n);
+    e.trump = null; e.chooser = null;   // re-picked whenever bids are (re)entered
+  } else if (g.type === "spades"){
+    e.phase = "bids";
+    e.bids = existing ? existing.bids.slice() : zeros(n);
+    e.tricks = existing ? existing.tricks.slice() : zeros(n);
+  } else {
+    e.points = existing ? existing.scores.slice() : zeros(n);
+  }
+  return e;
+}
+function zeros(n){ var a = []; for (var i = 0; i < n; i++) a.push(0); return a; }
+
+function startGame(){
+  var names = setup.names.map(function(name, i){
+    return name.trim() || ("Player " + (i + 1));
+  });
+  var rules = JSON.parse(JSON.stringify(setup.rules[setup.game]));
+  if (setup.game === "judgement"){
+    rules.maxCards = clamp(rules.maxCards, 1, Math.min(13, Math.floor(52 / names.length)));
+  }
+  if (setup.game === "spades" && names.length !== 4) rules.partnerships = false;
+  game = {
+    id: Date.now(), type: setup.game,
+    players: names.map(function(name){ return { name: name }; }),
+    rules: rules, rounds: [], finished: false, winners: null, recorded: false
+  };
+  editingIndex = -1; entryError = ""; confirmFinish = false;
+  entry = freshEntry(game);
+  view = "play";
+  render(); window.scrollTo(0, 0);
+}
+
+function recordPast(){
+  if (!game || game.recorded) return;
+  var calc = compute(game);
+  pastGames.unshift({
+    id: game.id, type: game.type,
+    players: game.players.map(function(p){ return p.name; }).join(", "),
+    rounds: game.rounds.length,
+    winners: (game.winners || []).join(" & "),
+    totals: standings(game, calc).map(function(e){ return e.label + " " + e.total; }).join(" \u00B7 ")
+  });
+  game.recorded = true;
+}
+function unrecordPast(){
+  if (!game) return;
+  pastGames = pastGames.filter(function(p){ return p.id !== game.id; });
+  game.recorded = false;
+}
+
+function saveRound(){
+  var round = null, i;
+  if (game.type === "rummy"){
+    var won = 0;
+    for (i = 0; i < game.players.length; i++){
+      if (!entry.kinds[i]){ entryError = "Pick Won / Drop / Mid-drop / Full for every player still in."; render(); return; }
+      if (entry.kinds[i] === "won") won++;
+    }
+    if (won !== 1){ entryError = "Exactly one player should be marked Won."; render(); return; }
+    round = { kinds: entry.kinds.slice(), scores: entry.points.slice() };
+  } else if (game.type === "judgement"){
+    var hand = handSizeFor(game, editingIndex >= 0 ? editingIndex : game.rounds.length);
+    var sum = entry.tricks.reduce(function(a, b){ return a + b; }, 0);
+    if (sum !== hand){
+      entryError = "Tricks add up to " + sum + ", but this hand has " + hand + " tricks.";
+      render(); return;
+    }
+    round = { bids: entry.bids.slice(), tricks: entry.tricks.slice(),
+              trump: entry.trump, chooser: entry.chooser, hand: hand };
+  } else if (game.type === "spades"){
+    var s = entry.tricks.reduce(function(a, b){ return a + b; }, 0);
+    if (s !== 13){
+      entryError = "Tricks add up to " + s + ", but a Spades hand has 13 tricks.";
+      render(); return;
+    }
+    round = { bids: entry.bids.slice(), tricks: entry.tricks.slice() };
+  } else {
+    round = { scores: entry.points.slice() };
+  }
+
+  if (editingIndex >= 0){ game.rounds[editingIndex] = round; editingIndex = -1; }
+  else game.rounds.push(round);
+  entryError = ""; confirmFinish = false;
+
+  var winners = checkFinished(game);
+  if (winners){
+    game.finished = true; game.winners = winners; recordPast();
+  } else {
+    game.finished = false; game.winners = null;
+  }
+  entry = freshEntry(game);
+  render(); window.scrollTo(0, 0);
+}
+
+/* ---------- rendering ---------- */
+
+var app = document.getElementById("app");
+
+function render(){
+  var html = view === "home" ? homeHTML()
+           : view === "setup" ? setupHTML()
+           : playHTML();
+  /* Never blank the page: only swap content once the next screen has
+     been built successfully and is non-empty. */
+  if (html) app.innerHTML = html;
+}
+
+function homeHTML(){
+  var html = "";
+  html += '<div class="toprow"><p style="font-weight:800;font-size:19px;letter-spacing:.01em">ScoreDeck</p>' +
+          '<div class="suits" aria-hidden="true">\u2660<span class="r">\u2665\u2666</span>\u2663</div></div>';
+  html += '<h1>Pick a game</h1>';
+  html += '<p class="lede">Add your players once, then tap in each round. ' +
+          'Totals, leaderboard and the winner are worked out for you.</p>';
+
+  if (game && !game.finished){
+    html += '<div class="card resume"><div><h3>' + esc(GAMES[game.type].name) + ' in progress</h3>' +
+      '<p class="muted small">' + esc(game.players.map(function(p){ return p.name; }).join(", ")) +
+      ' \u00B7 round ' + (game.rounds.length + 1) + '</p></div>' +
+      '<button class="btn primary small" data-action="resume">Resume</button></div>';
+  }
+
+  html += '<div class="games" style="margin-top:14px">';
+  Object.keys(GAMES).forEach(function(key){
+    var g = GAMES[key];
+    html += '<button class="game-card" data-action="pick-game" data-game="' + key + '">' +
+      '<span class="game-suit' + (g.red ? " red" : "") + '" aria-hidden="true">' + g.suit + '</span>' +
+      '<span><h2>' + g.name + '</h2><p>' + g.desc + '</p>' +
+      '<p class="game-meta">' + g.tag + '</p></span></button>';
+  });
+  html += '</div>';
+
+  if (pastGames.length){
+    html += '<div class="card"><h2>Finished games</h2>';
+    pastGames.forEach(function(p){
+      html += '<div class="past-item"><div><b>' + esc(GAMES[p.type].name) + '</b> ' +
+        '<span class="muted small">' + p.rounds + (p.rounds === 1 ? " round" : " rounds") + '</span>' +
+        '<div class="muted small">' + esc(p.totals) + '</div></div>' +
+        (p.winners ? '<div><span class="badge nil">Winner</span> <b>' + esc(p.winners) + '</b></div>' : "") +
+        '</div>';
+    });
+    html += '</div>';
+  }
+
+  html += '<p class="footer-note">Everyone who opens this page runs their own game on their own phone \u2014 ' +
+          'your scores stay with your table.</p>';
+  return html;
+}
+
+function segHTML(ruleKey, options, current){
+  var html = '<div class="seg">';
+  options.forEach(function(opt){
+    html += '<button data-action="set-rule" data-key="' + ruleKey + '" data-val="' + opt[0] + '"' +
+      ' aria-pressed="' + (String(current) === String(opt[0])) + '">' + opt[1] + '</button>';
+  });
+  return html + '</div>';
+}
+
+function setupHTML(){
+  var type = setup.game, meta = GAMES[type], rules = setup.rules[type];
+  var n = setup.names.length;
+  var html = '<button class="linkbtn" data-action="back-home">\u2190 All games</button>';
+  html += '<div class="toprow"><h1>' + meta.name + '</h1>' +
+          '<div class="suits' + (meta.red ? " red" : "") + '" aria-hidden="true">' + meta.suit + '</div></div>';
+  html += '<p class="lede">' + meta.desc + '</p>';
+
+  html += '<div class="card"><h2>Players</h2>';
+  setup.names.forEach(function(name, i){
+    html += '<div class="name-row"><span class="seat">' + (i + 1) + '</span>' +
+      '<input type="text" data-bind="setup-name" data-i="' + i + '" value="' + esc(name) + '"' +
+      ' placeholder="Player ' + (i + 1) + '" autocomplete="off" aria-label="Player ' + (i + 1) + ' name">' +
+      (n > 2 ? '<button class="iconbtn" data-action="remove-player" data-i="' + i + '" aria-label="Remove player ' + (i + 1) + '">\u00D7</button>' : "") +
+      '</div>';
+  });
+  if (type === "spades"){
+    html += '<p class="muted small">4 players play as partnerships (1 &amp; 3 vs 2 &amp; 4). ' +
+            'Any other count plays solo.</p>';
+  }
+  if (n < 8){
+    html += '<div class="btnrow"><button class="btn" data-action="add-player">+ Add player</button></div>';
+  }
+  html += '</div>';
+
+  html += '<div class="card"><h2>House rules</h2>';
+  if (type === "rummy"){
+    html += '<div class="rule"><span class="rule-label">Elimination limit</span>' +
+      segHTML("limit", [[101,"101"],[201,"201"],[301,"301"],[0,"No limit"]], rules.limit) +
+      '<p class="muted small" style="margin-top:8px">Cross the limit and you are out. ' +
+      'Drop 20, mid-drop 40, full count up to 80, winner 0 \u2014 points stay editable each hand.</p></div>';
+  } else if (type === "judgement"){
+    var maxPossible = Math.min(13, Math.floor(52 / n));
+    var cardOptions = [[3,"3"],[5,"5"],[7,"7"],[10,"10"],[13,"13"]]
+      .filter(function(o){ return o[0] <= maxPossible; });
+    if (!cardOptions.some(function(o){ return o[0] === rules.maxCards; })){
+      rules.maxCards = cardOptions[cardOptions.length - 1][0];
+    }
+    html += '<div class="rule"><span class="rule-label">Biggest hand (cards each)</span>' +
+      segHTML("maxCards", cardOptions, rules.maxCards) +
+      '<p class="muted small" style="margin-top:8px">With ' + n + ' players the biggest hand is ' + maxPossible + ' cards.</p></div>';
+    html += '<div class="rule"><span class="rule-label">Hand sizes</span>' +
+      segHTML("sequence", [["up-down","1 up and back"],["down-up","Big down and back"],["down","Big down to 1"]], rules.sequence) +
+      '<p class="muted small" style="margin-top:8px">Highest bidder picks trump each hand. ' +
+      'Make your bid exactly for 10 + bid; miss and score 0.</p></div>';
+  } else if (type === "spades"){
+    html += '<div class="rule"><span class="rule-label">First to</span>' +
+      segHTML("target", [[200,"200"],[300,"300"],[500,"500"],[0,"No limit"]], rules.target) + '</div>';
+    html += '<div class="rule"><span class="rule-label">Bag penalty</span>' +
+      segHTML("bagPenalty", [["true","10 bags = \u2212100"],["false","Off"]], String(rules.bagPenalty)) + '</div>';
+    if (n === 4){
+      html += '<div class="rule"><span class="rule-label">Teams</span>' +
+        segHTML("partnerships", [["true","Partnerships"],["false","Solo"]], String(rules.partnerships)) +
+        '<p class="muted small" style="margin-top:8px">Make your contract for 10 a trick plus bags; ' +
+        'get set and lose 10 a trick. Bid 0 for Nil (\u00B1100).</p></div>';
+    }
+  } else {
+    html += '<div class="rule"><span class="rule-label">Winner is</span>' +
+      segHTML("lowWins", [["false","Highest score"],["true","Lowest score"]], String(rules.lowWins)) + '</div>';
+    html += '<div class="rule"><span class="rule-label">Finish at</span>' +
+      segHTML("target", [[0,"No limit"],[100,"100"],[200,"200"],[500,"500"]], rules.target) + '</div>';
+  }
+  html += '</div>';
+
+  html += '<div class="btnrow"><button class="btn primary" data-action="start-game">Start ' + meta.name + '</button></div>';
+  return html;
+}
+
+function stepperHTML(field, i, value, label){
+  return '<div class="stepper">' +
+    '<button data-action="step" data-field="' + field + '" data-i="' + i + '" data-delta="-1" aria-label="Decrease ' + esc(label) + '">\u2212</button>' +
+    '<input type="number" inputmode="numeric" data-bind="' + field + '" data-i="' + i + '" value="' + value + '" aria-label="' + esc(label) + '">' +
+    '<button data-action="step" data-field="' + field + '" data-i="' + i + '" data-delta="1" aria-label="Increase ' + esc(label) + '">+</button>' +
+    '</div>';
+}
+
+function phasesHTML(steps, current){
+  var html = '<div class="phases">';
+  steps.forEach(function(step, i){
+    if (i) html += '<span class="phase-arrow">\u2192</span>';
+    html += '<span class="phase' + (step === current ? " on" : "") + '">' + step + '</span>';
+  });
+  return html + '</div>';
+}
+
+function entryHTML(){
+  var g = game, roundNo = (editingIndex >= 0 ? editingIndex : g.rounds.length) + 1;
+  var dealer = g.players[(roundNo - 1) % g.players.length].name;
+  var html = '<div class="card"><div class="entry-head"><h2>' +
+    (editingIndex >= 0 ? "Edit round " + roundNo : "Round " + roundNo) + '</h2>' +
+    '<span class="muted small"><b>' + esc(dealer) + '</b> deals</span></div>';
+
+  if (g.type === "rummy"){
+    html += '<p class="muted small">How did each player finish this hand?</p>';
+    g.players.forEach(function(p, i){
+      var kind = entry.kinds[i];
+      html += '<div class="entry-row"><div class="entry-head"><span class="entry-name">' + esc(p.name) +
+        (kind === "out" ? '<span class="badge out">Out</span>' : "") + '</span></div>';
+      if (kind !== "out"){
+        html += '<div class="chips">';
+        [["won","Won \u00B7 0"],["drop","Drop \u00B7 20"],["mid","Mid-drop \u00B7 40"],["full","Full \u00B7 count"]].forEach(function(c){
+          html += '<button data-action="chip" data-i="' + i + '" data-kind="' + c[0] + '"' +
+            ' aria-pressed="' + (kind === c[0]) + '" aria-label="' + esc(p.name) + ' ' + c[1] + '">' + c[1] + '</button>';
+        });
+        html += '</div>';
+        if (kind){
+          html += '<div class="points-line"><label>Points</label>' +
+            stepperHTML("points", i, entry.points[i], p.name + " points") + '</div>';
+        }
+      } else {
+        html += '<p class="muted small">Eliminated \u2014 sitting this hand out.</p>';
+      }
+      html += '</div>';
+    });
+  }
+
+  else if (g.type === "judgement"){
+    var hand = handSizeFor(g, roundNo - 1);
+    html += phasesHTML(["Bids","Trump","Tricks"],
+      entry.phase === "bids" ? "Bids" : entry.phase === "trump" ? "Trump" : "Tricks");
+    html += '<p class="muted small" style="margin-bottom:6px">' + hand + (hand === 1 ? " card" : " cards") + ' each this hand.</p>';
+
+    if (entry.phase === "bids"){
+      var high = Math.max.apply(null, entry.bids);
+      g.players.forEach(function(p, i){
+        html += '<div class="entry-row"><div class="entry-head"><span class="entry-name' +
+          (entry.bids[i] === high && high > 0 ? " highlight" : "") + '">' + esc(p.name) +
+          (entry.bids[i] === high && high > 0 ? '<span class="badge nil">Highest bid</span>' : "") + '</span>' +
+          stepperHTML("bids", i, entry.bids[i], p.name + " bid") + '</div>' +
+          '<p class="muted small">Tricks they say they will win</p></div>';
+      });
+      var bidSum = entry.bids.reduce(function(a,b){ return a+b; }, 0);
+      html += '<div class="sumline"><span>Total bids</span><span data-live="bid-sum">' + bidSum + ' of ' + hand + ' tricks</span></div>';
+      html += '<div class="btnrow"><button class="btn primary" data-action="judgement-to-trump">Bids in \u2014 pick trump</button></div>';
+    }
+    else if (entry.phase === "trump"){
+      var top = Math.max.apply(null, entry.bids);
+      var tied = [];
+      entry.bids.forEach(function(b, i){ if (b === top) tied.push(i); });
+      if (entry.chooser === null && tied.length === 1) entry.chooser = tied[0];
+      if (tied.length > 1){
+        html += '<p style="margin-bottom:10px"><b>Tied highest bid (' + top + ').</b> ' +
+                'Who picks trump?</p><div class="chips" style="margin-bottom:16px">';
+        tied.forEach(function(i){
+          html += '<button data-action="pick-chooser" data-i="' + i + '" aria-pressed="' +
+            (entry.chooser === i) + '">' + esc(g.players[i].name) + '</button>';
+        });
+        html += '</div>';
+      } else {
+        html += '<p style="margin-bottom:12px"><b>' + esc(g.players[tied[0]].name) +
+                '</b> bid highest (' + top + ') and picks trump.</p>';
+      }
+      html += '<div class="trump-grid">';
+      SUITS.forEach(function(s, i){
+        html += '<button data-action="pick-trump" data-i="' + i + '" aria-pressed="' + (entry.trump === i) + '"' +
+          ' class="' + (s.red ? "red" : "") + '" aria-label="Trump ' + s.name + '">' + s.sym +
+          '<span>' + s.name + '</span></button>';
+      });
+      html += '</div>';
+      html += '<div class="btnrow"><button class="btn" data-action="phase-back" data-to="bids">Back to bids</button>' +
+        '<button class="btn primary" data-action="judgement-to-tricks"' +
+        (entry.trump === null || entry.chooser === null ? " disabled" : "") + '>Trump set \u2014 play the hand</button></div>';
+    }
+    else {
+      var suit = SUITS[entry.trump];
+      html += '<p style="margin-bottom:6px">Trump is <b class="' + (suit.red ? "red" : "") + '">' +
+        suit.sym + ' ' + suit.name + '</b> <span class="muted small">(picked by ' +
+        esc(g.players[entry.chooser].name) + ')</span></p>';
+      g.players.forEach(function(p, i){
+        var exact = entry.tricks[i] === entry.bids[i];
+        html += '<div class="entry-row"><div class="entry-head"><span class="entry-name">' + esc(p.name) +
+          '<span class="badge' + (exact ? "" : " out") + '">Bid ' + entry.bids[i] + '</span></span>' +
+          stepperHTML("tricks", i, entry.tricks[i], p.name + " tricks won") + '</div>' +
+          '<p class="muted small">' + (exact ? "On their bid \u2014 scores " + (10 + entry.bids[i])
+                                             : "Off their bid \u2014 scores 0") + '</p></div>';
+      });
+      var tSum = entry.tricks.reduce(function(a,b){ return a+b; }, 0);
+      html += '<div class="sumline"><span>Tricks entered</span><span data-live="trick-sum">' + tSum + ' of ' + hand + '</span></div>';
+      html += '<div class="btnrow"><button class="btn" data-action="phase-back" data-to="trump">Back</button>' +
+        '<button class="btn primary" data-action="save-round">Save round</button></div>';
+    }
+  }
+
+  else if (g.type === "spades"){
+    html += phasesHTML(["Bids","Tricks"], entry.phase === "bids" ? "Bids" : "Tricks");
+    var groups = spadesGroups(g);
+    if (entry.phase === "bids"){
+      g.players.forEach(function(p, i){
+        html += '<div class="entry-row"><div class="entry-head"><span class="entry-name">' + esc(p.name) +
+          (entry.bids[i] === 0 ? '<span class="badge nil">Nil</span>' : "") + '</span>' +
+          stepperHTML("bids", i, entry.bids[i], p.name + " bid") + '</div>' +
+          '<p class="muted small">' + (entry.bids[i] === 0
+            ? "Nil bid \u2014 +100 if they take no tricks, \u2212100 if they take any"
+            : "Tricks they promise") + '</p></div>';
+      });
+      groups.forEach(function(group){
+        var contract = 0;
+        group.forEach(function(p){ if (entry.bids[p] > 0) contract += entry.bids[p]; });
+        html += '<div class="sumline"><span>' + esc(groupLabel(g, group)) + '</span>' +
+          '<span>' + (contract ? "Contract " + contract : "No contract (Nil only)") + '</span></div>';
+      });
+      html += '<div class="btnrow"><button class="btn primary" data-action="phase-next" data-to="tricks">Bids in \u2014 play the hand</button></div>';
+    } else {
+      g.players.forEach(function(p, i){
+        html += '<div class="entry-row"><div class="entry-head"><span class="entry-name">' + esc(p.name) +
+          '<span class="badge' + (entry.bids[i] === 0 ? " nil" : "") + '">' +
+          (entry.bids[i] === 0 ? "Nil" : "Bid " + entry.bids[i]) + '</span></span>' +
+          stepperHTML("tricks", i, entry.tricks[i], p.name + " tricks won") + '</div></div>';
+      });
+      var sSum = entry.tricks.reduce(function(a,b){ return a+b; }, 0);
+      html += '<div class="sumline"><span>Tricks entered</span><span data-live="trick-sum">' + sSum + ' of 13</span></div>';
+      if (sSum === 13){
+        var preview = previewSpades();
+        preview.forEach(function(line){
+          html += '<div class="sumline"><span>' + esc(line.label) + '</span><span class="' +
+            (line.score >= 0 ? "pos" : "neg") + '">' + fmt(line.score) + ' this hand</span></div>';
+        });
+      }
+      html += '<div class="btnrow"><button class="btn" data-action="phase-back" data-to="bids">Back to bids</button>' +
+        '<button class="btn primary" data-action="save-round">Save round</button></div>';
+    }
+  }
+
+  else { /* custom */
+    g.players.forEach(function(p, i){
+      html += '<div class="entry-row"><div class="entry-head"><span class="entry-name">' + esc(p.name) + '</span>' +
+        stepperHTML("points", i, entry.points[i], p.name + " points") + '</div></div>';
+    });
+  }
+
+  if ((g.type === "rummy" || g.type === "custom")){
+    html += '<div class="btnrow">' +
+      (editingIndex >= 0 ? '<button class="btn" data-action="cancel-edit">Cancel edit</button>' : "") +
+      '<button class="btn primary" data-action="save-round">' +
+      (editingIndex >= 0 ? "Save changes" : "Save round") + '</button></div>';
+  } else if (editingIndex >= 0){
+    html += '<div class="btnrow"><button class="btn" data-action="cancel-edit">Cancel edit</button></div>';
+  }
+
+  if (entryError) html += '<div class="error" role="alert">' + esc(entryError) + '</div>';
+  html += '</div>';
+  return html;
+}
+
+function previewSpades(){
+  var g = game, groups = spadesGroups(g);
+  var calc = compute(g);
+  return groups.map(function(group, gi){
+    var contract = 0, contractTricks = 0, score = 0, newBags = 0;
+    group.forEach(function(p){
+      if (entry.bids[p] > 0){ contract += entry.bids[p]; contractTricks += entry.tricks[p]; }
+      else score += (entry.tricks[p] === 0 ? 100 : -100);
+    });
+    if (contract > 0){
+      if (contractTricks >= contract){ newBags = contractTricks - contract; score += contract * 10 + newBags; }
+      else score -= contract * 10;
+    }
+    if (g.rules.bagPenalty && newBags > 0){
+      var crossed = Math.floor((calc.bags[gi] + newBags) / 10) - Math.floor(calc.bags[gi] / 10);
+      if (crossed > 0) score -= 100 * crossed;
+    }
+    return { label: groupLabel(g, group), score: score };
+  });
+}
+
+function historyHTML(calc){
+  var g = game;
+  if (!g.rounds.length) return "";
+  var html = '<div class="card"><h2>Round history</h2>';
+  for (var r = g.rounds.length - 1; r >= 0; r--){
+    var round = g.rounds[r];
+    var dealer = g.players[r % g.players.length].name;
+    var detail = "";
+    if (g.type === "judgement" && round.trump !== null && round.trump !== undefined){
+      var suit = SUITS[round.trump];
+      detail = ' \u00B7 ' + round.hand + ' cards \u00B7 trump <span class="' + (suit.red ? "red" : "") + '">' +
+        suit.sym + '</span> by ' + esc(g.players[round.chooser].name);
+    }
+    html += '<div class="history-item"><div class="history-head">' +
+      '<span><b>Round ' + (r + 1) + '</b> <span class="muted small">' + esc(dealer) + ' dealt' + detail + '</span></span>' +
+      '<span class="history-actions">' +
+      '<button data-action="edit-round" data-i="' + r + '" aria-label="Edit round ' + (r + 1) + '">Edit</button>' +
+      '<button class="del" data-action="delete-round" data-i="' + r + '" aria-label="Delete round ' + (r + 1) + '">Delete</button></span></div>';
+
+    html += '<div class="history-scores">';
+    if (g.type === "spades"){
+      calc.groups.forEach(function(group, gi){
+        var bits = group.map(function(p){
+          return esc(g.players[p].name) + " " + (round.bids[p] === 0 ? "Nil" : round.bids[p]) +
+                 "/" + round.tricks[p];
+        }).join(", ");
+        var d = calc.deltas[r][gi];
+        html += '<span>' + bits + ' \u2192 <b class="' + (d >= 0 ? "pos" : "neg") + '">' + fmt(d) + '</b>' +
+          (calc.penalties[r][gi] ? ' <span class="muted small">(incl. ' + calc.penalties[r][gi] + ' bags)</span>' : "") +
+          '</span>';
+      });
+    } else {
+      g.players.forEach(function(p, i){
+        var d = calc.deltas[r][i], extra = "";
+        if (g.type === "judgement") extra = ' <span class="muted small">bid ' + round.bids[i] + ', won ' + round.tricks[i] + '</span>';
+        if (g.type === "rummy") extra = ' <span class="muted small">' +
+          ({won:"won", drop:"drop", mid:"mid-drop", full:"full", out:"out"})[round.kinds[i]] + '</span>';
+        html += '<span>' + esc(p.name) + extra + ' <b class="' +
+          (g.type === "rummy" ? "" : (d >= 0 ? "pos" : "neg")) + '">' +
+          (g.type === "rummy" ? d : fmt(d)) + '</b></span>';
+      });
+    }
+    html += '</div></div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function playHTML(){
+  var g = game, meta = GAMES[g.type], calc = compute(g), st = standings(g, calc);
+  var html = '<button class="linkbtn" data-action="back-home">\u2190 All games</button>';
+  html += '<div class="toprow"><h1>' + meta.name + '</h1>' +
+          '<div class="suits' + (meta.red ? " red" : "") + '" aria-hidden="true">' + meta.suit + '</div></div>';
+  var rulesLine = "";
+  if (g.type === "rummy") rulesLine = g.rules.limit ? "Out at " + g.rules.limit + " \u00B7 lowest wins" : "No elimination \u00B7 lowest wins";
+  if (g.type === "judgement"){
+    var seq = judgementSequence(g.rules);
+    rulesLine = "Hand " + Math.min(g.rounds.length + 1, seq.length) + " of " + seq.length +
+                " \u00B7 exact bid scores 10 + bid";
+  }
+  if (g.type === "spades") rulesLine = (g.rules.target ? "First to " + g.rules.target : "No target") +
+    (g.rules.bagPenalty ? " \u00B7 10 bags = \u2212100" : "") +
+    (g.rules.partnerships && g.players.length === 4 ? " \u00B7 partnerships" : " \u00B7 solo");
+  if (g.type === "custom") rulesLine = (lowWins(g) ? "Lowest wins" : "Highest wins") +
+    (g.rules.target ? " \u00B7 finish at " + g.rules.target : "");
+  html += '<p class="lede" style="margin-bottom:4px">' + esc(rulesLine) + '</p>';
+
+  /* leaderboard */
+  html += '<div class="card"><h2>Leaderboard</h2><div class="board">';
+  st.forEach(function(e, idx){
+    html += '<div class="board-row' + (idx === 0 && g.rounds.length ? " leader" : "") +
+      (e.out ? " out-row" : "") + '">' +
+      '<span class="rank">' + (idx + 1) + '</span>' +
+      '<span class="board-name">' + esc(e.label) +
+      (e.out ? '<span class="badge out">Out</span>' : "") +
+      (e.sub ? '<span class="board-sub">' + esc(e.sub) + '</span>' : "") + '</span>' +
+      '<span class="board-total">' + e.total + '</span></div>';
+  });
+  html += '</div></div>';
+
+  if (g.finished){
+    html += '<div class="winner"><div class="trophy" aria-hidden="true">\u2605</div>' +
+      '<p class="muted small" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase">' +
+      ((g.winners || []).length > 1 ? "Tied winners" : "Winner") + '</p>' +
+      '<h2>' + esc((g.winners || []).join(" & ")) + '</h2>' +
+      '<p class="muted">' + g.rounds.length + (g.rounds.length === 1 ? " round" : " rounds") + ' played</p>' +
+      '<div class="btnrow"><button class="btn primary" data-action="rematch">Rematch</button>' +
+      '<button class="btn" data-action="new-game">New game</button></div></div>';
+  } else {
+    html += entryHTML();
+  }
+
+  html += historyHTML(calc);
+
+  if (!g.finished && g.rounds.length){
+    html += '<div class="card"><h3>Game controls</h3><div class="btnrow">' +
+      '<button class="btn" data-action="undo-round">Undo last round</button>' +
+      '<button class="btn" data-action="finish-game">Finish game</button></div>';
+    if (confirmFinish){
+      var leaders = currentLeaders(g);
+      html += '<div class="confirm"><p><b>Finish now?</b> ' +
+        (leaders.length ? esc(leaders.join(" & ")) + (leaders.length > 1 ? " are tied in front." : " is in front.") : "") +
+        '</p><div class="btnrow"><button class="btn primary" data-action="confirm-finish">Yes, finish</button>' +
+        '<button class="btn" data-action="cancel-finish">Keep playing</button></div></div>';
+    }
+    html += '</div>';
+  }
+  return html;
+}
+
+/* ---------- actions ---------- */
+
+function boundsFor(field){
+  var g = game;
+  if (field === "bids" || field === "tricks"){
+    if (g.type === "judgement"){
+      var idx = editingIndex >= 0 ? editingIndex : g.rounds.length;
+      return [0, handSizeFor(g, idx)];
+    }
+    return [0, 13];
+  }
+  if (g.type === "rummy") return [0, 200];
+  return [-999, 999];
+}
+
+document.addEventListener("click", function(ev){
+  var btn = ev.target.closest("[data-action]");
+  if (!btn || btn.disabled) return;
+  var action = btn.getAttribute("data-action");
+  var i = parseInt(btn.getAttribute("data-i"), 10);
+
+  if (action === "pick-game"){
+    setup.game = btn.getAttribute("data-game");
+    view = "setup"; render(); window.scrollTo(0, 0);
+  }
+  else if (action === "back-home"){ view = "home"; render(); window.scrollTo(0, 0); }
+  else if (action === "resume"){ view = "play"; render(); window.scrollTo(0, 0); }
+  else if (action === "add-player"){
+    if (setup.names.length < 8){ setup.names.push(""); render(); }
+  }
+  else if (action === "remove-player"){
+    if (setup.names.length > 2){ setup.names.splice(i, 1); render(); }
+  }
+  else if (action === "set-rule"){
+    var key = btn.getAttribute("data-key"), val = btn.getAttribute("data-val");
+    if (val === "true" || val === "false") val = (val === "true");
+    else if (!isNaN(Number(val)) && val !== "") val = Number(val);
+    setup.rules[setup.game][key] = val;
+    render();
+  }
+  else if (action === "start-game"){ startGame(); }
+
+  else if (action === "chip"){
+    var kind = btn.getAttribute("data-kind");
+    entry.kinds[i] = kind;
+    entry.points[i] = { won: 0, drop: 20, mid: 40, full: 80 }[kind];
+    entryError = ""; render();
+  }
+  else if (action === "step"){
+    var field = btn.getAttribute("data-field");
+    var delta = parseInt(btn.getAttribute("data-delta"), 10);
+    var b = boundsFor(field);
+    entry[field][i] = clamp((entry[field][i] || 0) + delta, b[0], b[1]);
+    entryError = ""; render();
+  }
+  else if (action === "judgement-to-trump"){
+    entry.phase = "trump"; entry.trump = null; entry.chooser = null;
+    entryError = ""; render(); window.scrollTo(0, 0);
+  }
+  else if (action === "pick-chooser"){ entry.chooser = i; render(); }
+  else if (action === "pick-trump"){ entry.trump = i; render(); }
+  else if (action === "judgement-to-tricks"){
+    if (entry.trump === null || entry.chooser === null) return;
+    entry.phase = "tricks"; entryError = ""; render(); window.scrollTo(0, 0);
+  }
+  else if (action === "phase-next"){
+    entry.phase = btn.getAttribute("data-to"); entryError = ""; render(); window.scrollTo(0, 0);
+  }
+  else if (action === "phase-back"){
+    entry.phase = btn.getAttribute("data-to"); entryError = ""; render(); window.scrollTo(0, 0);
+  }
+  else if (action === "save-round"){ saveRound(); }
+  else if (action === "cancel-edit"){
+    editingIndex = -1; entryError = ""; entry = freshEntry(game); render(); window.scrollTo(0, 0);
+  }
+  else if (action === "edit-round"){
+    editingIndex = i; entryError = ""; confirmFinish = false;
+    if (game.finished){ game.finished = false; game.winners = null; unrecordPast(); }
+    entry = freshEntry(game, game.rounds[i]);
+    render(); window.scrollTo(0, 0);
+  }
+  else if (action === "delete-round"){
+    game.rounds.splice(i, 1);
+    editingIndex = -1; entryError = "";
+    if (game.finished){ game.finished = false; game.winners = null; unrecordPast(); }
+    var w = checkFinished(game);
+    if (w){ game.finished = true; game.winners = w; recordPast(); }
+    entry = freshEntry(game);
+    render();
+  }
+  else if (action === "undo-round"){
+    game.rounds.pop();
+    editingIndex = -1; entryError = ""; confirmFinish = false;
+    entry = freshEntry(game);
+    render(); window.scrollTo(0, 0);
+  }
+  else if (action === "finish-game"){ confirmFinish = true; render(); }
+  else if (action === "cancel-finish"){ confirmFinish = false; render(); }
+  else if (action === "confirm-finish"){
+    confirmFinish = false;
+    game.finished = true;
+    game.winners = currentLeaders(game);
+    recordPast();
+    render(); window.scrollTo(0, 0);
+  }
+  else if (action === "rematch"){
+    var keepType = game.type;
+    setup.game = keepType;
+    setup.names = game.players.map(function(p){ return p.name; });
+    setup.rules[keepType] = JSON.parse(JSON.stringify(game.rules));
+    startGame();
+  }
+  else if (action === "new-game"){
+    game = null; entry = null; editingIndex = -1;
+    view = "home"; render(); window.scrollTo(0, 0);
+  }
+});
+
+document.addEventListener("input", function(ev){
+  var el = ev.target.closest("[data-bind]");
+  if (!el) return;
+  var bind = el.getAttribute("data-bind");
+  var i = parseInt(el.getAttribute("data-i"), 10);
+  if (bind === "setup-name"){ setup.names[i] = el.value; return; }
+  var v = parseInt(el.value, 10);
+  if (isNaN(v)) v = 0;
+  var b = boundsFor(bind);
+  entry[bind][i] = clamp(v, b[0], b[1]);
+  entryError = "";
+  /* Update running totals in place. A full re-render here would replace
+     the input the player is about to tap next and swallow that tap. */
+  document.querySelectorAll("[data-live]").forEach(function(node){
+    var kind = node.getAttribute("data-live");
+    if (kind === "bid-sum" && entry.bids){
+      var hand = handSizeFor(game, editingIndex >= 0 ? editingIndex : game.rounds.length);
+      node.textContent = entry.bids.reduce(function(a, x){ return a + x; }, 0) + " of " + hand + " tricks";
+    }
+    if (kind === "trick-sum" && entry.tricks){
+      var total = game.type === "judgement"
+        ? handSizeFor(game, editingIndex >= 0 ? editingIndex : game.rounds.length) : 13;
+      node.textContent = entry.tricks.reduce(function(a, x){ return a + x; }, 0) + " of " + total;
+    }
+  });
+});
+
+document.addEventListener("focusin", function(ev){
+  if (ev.target.matches && ev.target.matches('input[type="number"]')) ev.target.select();
+});
+
+try { render(); } catch (e) { /* baked-in home screen stays visible */ }
+</script>
+</body>
+</html>
